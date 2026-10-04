@@ -1437,7 +1437,7 @@ class Yemot(YemotBase):
 
     def set_secondary_did_usage_description(self, secondary_did_id: int, new_usage: str) -> bool:
         """https://f2.freeivr.co.il/post/91702 ."""
-        end_point = "SetSecondaryDIDUsageDescription"
+        end_point = "SetSecondaryDidUsageDescription"
         params = {
             "secondaryDidId": secondary_did_id,
             "newUsage": new_usage

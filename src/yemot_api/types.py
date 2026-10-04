@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 class GetSession(BaseModel):
     name: str
-    units_expire_date: date = Field(alias="unitsExpireDate")
+    units_expire_date: datetime = Field(alias="unitsExpireDate")
     email: str
     organization: str
     contact_name: str = Field(alias="contactName")
@@ -17,9 +17,9 @@ class GetSession(BaseModel):
     invoice_name: str = Field(alias="invoiceName")
     invoice_address: str = Field(alias="invoiceAddress")
     fax: str
-    access_password: str | None = Field(alias="accessPassword")
+    access_password: str | None = Field(default=None, alias="accessPassword")  # not returned by the REST API
     units: float
-    record_password: str | None = Field(alias="recordPassword")
+    record_password: str | None = Field(default=None, alias="recordPassword")  # not returned by the REST API
     credit_file: str = Field(alias="creditFile")
     username: str
 
@@ -36,7 +36,7 @@ class Transaction(BaseModel):
     description: str
     who: str  # | Literal["ADMIN", "TRANSFER", "expire"]
     new_balance: float | None = Field(default=None, alias="newBalance")
-    expire_date: date | None = Field(alias="expireDate")
+    expire_date: datetime | None = Field(alias="expireDate")
     campaign_id: str | None = Field(alias="campaignId")
 
 
@@ -64,7 +64,7 @@ class UploadFile(BaseModel):
     path: str
     size: int
     converted_size: int | None = Field(default=None, alias="convertedSize")
-    success: bool
+    success: bool = True  # only the chunked upload returns success
     duration: float | None = None
 
 
@@ -555,10 +555,10 @@ class GetCustomerData(BaseModel):
     invoice_name: str = Field(alias="invoiceName")
     invoice_address: str = Field(alias="invoiceAddress")
     fax: str
-    access_password: str | None = Field(alias="accessPassword")
+    access_password: str | None = Field(default=None, alias="accessPassword")  # not returned by the REST API
     units: float
     sms_units: float = Field(alias="smsUnits")
-    record_password: str | None = Field(alias="recordPassword")
+    record_password: str | None = Field(default=None, alias="recordPassword")  # not returned by the REST API
     reseller_credit_file: str = Field(alias="resellerCreditFile")
     system_site: str = Field(alias="systemSite")
     pirsum_phone_status: bool = Field(alias="pirsumPhoneStatus")
@@ -919,3 +919,49 @@ class CallStatusEntryData(BaseModel):
 class CallManager(BaseModel):
     call_ok: int = Field(alias="callOK")
     call_id_ok: list[str] = Field(alias="callIdOK")
+
+
+# REST API (https://rest.yemot.co.il/api/v1)
+
+
+class Profile(BaseModel):
+    customer_id: int = Field(alias="customerId")
+    first_name: str | None = Field(alias="firstName")
+    last_name: str | None = Field(alias="lastName")
+    email: str | None
+    phone: str | None
+
+
+class SecurityMethod(BaseModel):
+    type: Literal["PASSKEY", "APP", "SMS", "VOICE", "EMAIL"]
+    count: int
+
+
+class Security(BaseModel):
+    two_factor_enabled: bool = Field(alias="twoFactorEnabled")
+    methods: list[SecurityMethod]
+
+
+class ApiKey(BaseModel):
+    id: str
+    name: str
+    state: Literal["active", "suspended", "revoked"]
+    policy_version: int = Field(alias="policyVersion")
+    expires_at: datetime | None = Field(alias="expiresAt")
+
+
+class Switch(BaseModel):
+    id: str
+    uuid: str
+    switch_type: int | None
+    switch_type_name: str | None
+    name: str | None
+    number: str | None
+    contact_name: str | None
+    purpose: str | None
+    update_date_by_customer: str | None
+
+
+class SwitchesSearch(BaseModel):
+    items: list[Switch]
+    next: str | None
