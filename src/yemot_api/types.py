@@ -495,7 +495,9 @@ class CreateBridgeCall(BaseModel):
     record_call: bool = Field(alias="RecordCall")
     customer_unit: float = Field(alias="CustomerUnit")
     caller_id: str = Field(alias="CallerId")
-    phones: list[str] = Field(alias="Phones")
+    # ⚠️ התשובה האמיתית של ימות לא מחזירה "Phones" (נמדד 12/11/2026) — שדה חובה גרם
+    #    ל-ValidationError על שיחה שכבר יצאה בהצלחה
+    phones: list[str] | None = Field(default=None, alias="Phones")
     send_mail_in_call_to: str | None = Field(default=None, alias="SendMailInCallTo")
 
 
