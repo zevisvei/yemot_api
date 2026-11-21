@@ -831,24 +831,28 @@ class AsyncYemot(YemotBase):
         return response["responseStatus"] == "OK"
 
     @overload
-    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.OTHER], phones: list[str] | input_types.RunTzintukInput1 | input_types.RunTzintukInput2, caller_id: str | None = None, tzintuk_time_out: int | None = None) -> types.RunTzintuk: ...
+    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.OTHER], phones: list[str] | input_types.RunTzintukInput1 | input_types.RunTzintukInput2, caller_id: str | None = None, tzintuk_time_out: int | None = None, say_info_on_answer: bool | None = None, on_answer_transfer_to_folder: str | None = None) -> types.RunTzintuk: ...
     @overload
-    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.TPL], phones: int, caller_id: str | None = None, tzintuk_time_out: int | None = None) -> types.RunTzintuk: ...
+    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.TPL], phones: int, caller_id: str | None = None, tzintuk_time_out: int | None = None, say_info_on_answer: bool | None = None, on_answer_transfer_to_folder: str | None = None) -> types.RunTzintuk: ...
     @overload
-    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.TZL], phones: list[str], caller_id: str | None = None, tzintuk_time_out: int | None = None) -> types.RunTzintuk: ...
+    async def run_tzintuk(self, method: Literal[input_types.RunTzintukMethod.TZL], phones: list[str], caller_id: str | None = None, tzintuk_time_out: int | None = None, say_info_on_answer: bool | None = None, on_answer_transfer_to_folder: str | None = None) -> types.RunTzintuk: ...
 
     async def run_tzintuk(
         self,
         method: input_types.RunTzintukMethod,
         phones: list[str] | int | input_types.RunTzintukInput1 | input_types.RunTzintukInput2,
         caller_id: str | None = None,
-        tzintuk_time_out: int | None = None
+        tzintuk_time_out: int | None = None,
+        say_info_on_answer: bool | None = None,
+        on_answer_transfer_to_folder: str | None = None
     ) -> types.RunTzintuk:
         """https://f2.freeivr.co.il/post/64941 ."""
         end_point = "RunTzintuk"
         other_params = {
             "callerId": caller_id,
-            "TzintukTimeOut": tzintuk_time_out
+            "TzintukTimeOut": tzintuk_time_out,
+            "sayInfoOnAnswer": say_info_on_answer,
+            "onAnswerTransferToFolder": on_answer_transfer_to_folder
         }
         params = self._filter_params(other_params=other_params)
         if method == input_types.RunTzintukMethod.OTHER:
