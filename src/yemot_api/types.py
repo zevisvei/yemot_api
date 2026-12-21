@@ -88,7 +88,7 @@ class Template(BaseModel):
     max_bridged_channels: int = Field(alias="maxBridgedChannels")
     originate_timeout: float = Field(alias="originateTimeout")
     vm_detect: bool = Field(alias="vmDetect")
-    filter_enabled: bool = Field(alias="filterEnabled")
+    filter_enabled: bool = Field(default=False, alias="filterEnabled")  # GetTemplates omits it for some lists (2026-12)
     max_dial_attempts: int = Field(alias="maxDialAttempts")
     redial_wait: int = Field(alias="redialWait")
     redial_policy: Literal["NONE", "CONGESTIONS", "FAILED"] = Field(alias="redialPolicy")
