@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 
 from . import input_types, types
-from ._yemot_api_base import YemotBase
+from ._yemot_api_base import UNSET, YemotBase
 from .exceptions import YemotAPIError
 
 __all__ = [
@@ -127,18 +127,22 @@ class AsyncYemot(YemotBase):
 
     async def set_customer_details(
         self,
-        name: str | None = None,
-        email: str | None = None,
-        organization: str | None = None,
-        contact_name: str | None = None,
-        phones: str | None = None,
-        invoice_name: str | None = None,
-        invoice_address: str | None = None,
-        fax: str | None = None,
-        access_password: str | int | None = None,
-        record_password: str | int | None = None
+        name: str | None = UNSET,
+        email: str | None = UNSET,
+        organization: str | None = UNSET,
+        contact_name: str | None = UNSET,
+        phones: str | None = UNSET,
+        invoice_name: str | None = UNSET,
+        invoice_address: str | None = UNSET,
+        fax: str | None = UNSET,
+        access_password: str | int | None = UNSET,
+        record_password: str | int | None = UNSET
     ) -> bool:
-        """https://f2.freeivr.co.il/post/24922 ."""
+        """https://f2.freeivr.co.il/post/24922 .
+
+        A field that is not passed is not sent (left unchanged).
+        An explicit None clears the field (sent empty), as in earlier versions.
+        """
         end_point = "SetCustomerDetails"
         params = {
             "name": name,
@@ -152,8 +156,8 @@ class AsyncYemot(YemotBase):
             "accessPassword": access_password,
             "recordPassword": record_password
         }
-        # only fields that were passed — a None field was sent empty and cleared the value
-        response = await self._get(end_point, self._filter_params(other_params=params))
+        params = {k: ("" if v is None else v) for k, v in params.items() if v is not UNSET}
+        response = await self._get(end_point, params)
         return response["responseStatus"] == "OK"
 
     async def get_transactions(
