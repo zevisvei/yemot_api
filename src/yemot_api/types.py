@@ -11,12 +11,12 @@ class GetSession(BaseModel):
     name: str
     units_expire_date: datetime = Field(alias="unitsExpireDate")
     email: str
-    organization: str
-    contact_name: str = Field(alias="contactName")
-    phones: str
-    invoice_name: str = Field(alias="invoiceName")
-    invoice_address: str = Field(alias="invoiceAddress")
-    fax: str
+    organization: str | None = None
+    contact_name: str | None = Field(default=None, alias="contactName")
+    phones: str | None = None
+    invoice_name: str | None = Field(default=None, alias="invoiceName")
+    invoice_address: str | None = Field(default=None, alias="invoiceAddress")
+    fax: str | None = None
     access_password: str | None = Field(default=None, alias="accessPassword")  # not returned by the REST API
     units: float
     record_password: str | None = Field(default=None, alias="recordPassword")  # not returned by the REST API
@@ -49,15 +49,17 @@ class TransferUnits(BaseModel):
 class GetIncomingCalls(BaseModel):
     calls: list[Call]
     calls_count: int = Field(alias="callsCount")
+    # "<did>-<path>" -> participants; raw dicts (id, callerIdNum, duration, admin/mute/hand…)
+    conf_calls: dict[str, list[dict] | dict] | None = Field(default=None, alias="confCalls")
 
 
 class Call(BaseModel):
     did: str
     caller_id_num: str = Field(alias="callerIdNum")
     duration: int
-    transfer_from: Literal["מועבר"] | None = Field(alias="transferFrom")
+    transfer_from: str | None = Field(default=None, alias="transferFrom")
     id: str
-    path: str | None
+    path: str | None = None
 
 
 class UploadFile(BaseModel):
@@ -155,34 +157,37 @@ class CampaignStatus(BaseModel):
 class CampaignStatusCampaign(BaseModel):
     campaign_id: str = Field(alias="campaignId")
     campaign_status: str = Field(alias="campaignStatus")
-    template_id: int = Field(alias="templateId")
-    who: str
-    caller_id: str = Field(alias="callerId")
-    blocked_entries: int = Field(alias="blockedEntries")
-    pending_entries: int = Field(alias="pendingEntries")
-    active_entries: int = Field(alias="activeEntries")
-    bridged_entries: int = Field(alias="bridgedEntries")
-    redial_entries: int = Field(alias="redialEntries")
-    done_entries: int = Field(alias="doneEntries")
-    failed_entries: int = Field(alias="failedEntries")
-    total_entries: int = Field(alias="totalEntries")
-    total_dialed: int = Field(alias="totalDialed")
-    total_successful: int = Field(alias="totalSuccessful")
-    total_bridged: int = Field(alias="totalBridged")
-    total_failed: int = Field(alias="totalFailed")
-    total_incoming: int = Field(alias="totalIncoming")
-    total_incoming_bridged: int = Field(alias="totalIncomingBridged")
-    max_active_channels: int = Field(alias="maxActiveChannels")
-    max_bridged_channels: int = Field(alias="maxBridgedChannels")
-    max_dial_attempts: int = Field(alias="maxDialAttempts")
-    redial_wait: float = Field(alias="redialWait")
-    redial_policy: Literal["FAILED", "NONE", "CONGESTIONS"] = Field(alias="redialPolicy")
-    vm_detect: bool = Field(alias="vmDetect")
-    play_private_msg: bool = Field(alias="playPrivateMsg")
-    run_time: float = Field(alias="runTime")
-    current_price: float = Field(alias="currentPrice")
-    paused: bool
-    entries: list[CampaignStatusEntry] | None
+    # finished campaigns (2025-09, measured 2026-12) return only these + who
+    price: float | None = None
+    finished_time: datetime | None = Field(default=None, alias="finishedTime")
+    template_id: int | None = Field(default=None, alias="templateId")
+    who: str | None = None
+    caller_id: str | None = Field(default=None, alias="callerId")
+    blocked_entries: int | None = Field(default=None, alias="blockedEntries")
+    pending_entries: int | None = Field(default=None, alias="pendingEntries")
+    active_entries: int | None = Field(default=None, alias="activeEntries")
+    bridged_entries: int | None = Field(default=None, alias="bridgedEntries")
+    redial_entries: int | None = Field(default=None, alias="redialEntries")
+    done_entries: int | None = Field(default=None, alias="doneEntries")
+    failed_entries: int | None = Field(default=None, alias="failedEntries")
+    total_entries: int | None = Field(default=None, alias="totalEntries")
+    total_dialed: int | None = Field(default=None, alias="totalDialed")
+    total_successful: int | None = Field(default=None, alias="totalSuccessful")
+    total_bridged: int | None = Field(default=None, alias="totalBridged")
+    total_failed: int | None = Field(default=None, alias="totalFailed")
+    total_incoming: int | None = Field(default=None, alias="totalIncoming")
+    total_incoming_bridged: int | None = Field(default=None, alias="totalIncomingBridged")
+    max_active_channels: int | None = Field(default=None, alias="maxActiveChannels")
+    max_bridged_channels: int | None = Field(default=None, alias="maxBridgedChannels")
+    max_dial_attempts: int | None = Field(default=None, alias="maxDialAttempts")
+    redial_wait: float | None = Field(default=None, alias="redialWait")
+    redial_policy: Literal["FAILED", "NONE", "CONGESTIONS"] | None = Field(default=None, alias="redialPolicy")
+    vm_detect: bool | None = Field(default=None, alias="vmDetect")
+    play_private_msg: bool | None = Field(default=None, alias="playPrivateMsg")
+    run_time: float | None = Field(default=None, alias="runTime")
+    current_price: float | None = Field(default=None, alias="currentPrice")
+    paused: bool | None = None
+    entries: list[CampaignStatusEntry] | None = None
 
 
 class CampaignStatusEntry(BaseModel):
@@ -462,6 +467,15 @@ class TzintukimListManagementGetLogListEntry(BaseModel):
     def validate_action_date(cls, value: str) -> date:  # noqa: N805
         return datetime.strptime(value, "%d/%m/%Y").date()  # noqa: DTZ007
 
+    @field_validator("action_time", mode="before")
+    def validate_action_time(cls, value: str) -> time:  # noqa: N805
+        # Yemot does not zero-pad: "19:5:51"
+        if isinstance(value, str):
+            parts = [int(p) for p in value.strip().split(":")]
+            parts += [0] * (3 - len(parts))
+            return time(*parts[:3])
+        return value
+
 
 class TzintukimListManagementGetLogList(BaseModel):
     events: list[TzintukimListManagementGetLogListEntry]
@@ -488,13 +502,13 @@ class SendSms(BaseModel):
 
 class CreateBridgeCall(BaseModel):
     campaign_id: str = Field(alias="CampaignId")
-    ok_calls: int = Field(alias="OKCalls")
-    error_calls: dict[str, str] = Field(alias="ErrorCalls")
-    billing: float = Field(alias="Billing")
-    send_mail_in_call: bool = Field(alias="SendMailInCall")
-    record_call: bool = Field(alias="RecordCall")
-    customer_unit: float = Field(alias="CustomerUnit")
-    caller_id: str = Field(alias="CallerId")
+    ok_calls: int | None = Field(default=None, alias="OKCalls")
+    error_calls: dict[str, str] | None = Field(default=None, alias="ErrorCalls")
+    billing: float | None = Field(default=None, alias="Billing")
+    send_mail_in_call: bool | None = Field(default=None, alias="SendMailInCall")
+    record_call: bool | None = Field(default=None, alias="RecordCall")
+    customer_unit: float | None = Field(default=None, alias="CustomerUnit")
+    caller_id: str | None = Field(default=None, alias="CallerId")
     # ⚠️ התשובה האמיתית של ימות לא מחזירה "Phones" (נמדד 12/11/2026) — שדה חובה גרם
     #    ל-ValidationError על שיחה שכבר יצאה בהצלחה
     phones: list[str] | None = Field(default=None, alias="Phones")
@@ -607,7 +621,7 @@ class GetTasksEntry(BaseModel):
     active: bool
     send_mail_in_end: bool = Field(alias="sendMailInEnd")
     send_mail_in_error: bool = Field(alias="sendMailInError")
-    next_run: datetime = Field(alias="nextRun")
+    next_run: datetime | None = Field(default=None, alias="nextRun")  # null when the task is not scheduled
 
 
 class GetTasksData(GetTasksEntry):

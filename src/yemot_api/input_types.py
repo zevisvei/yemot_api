@@ -75,7 +75,7 @@ class CallAction(StrEnum):
     LOWER_HAND_CONF_ROOM = "lowerhand"
     RAISE_HAND_CONF_ROOM = "raisehand"
     CONF_ROOM_NEW_GOTO = "set:ConfbridgeNewGoto="
-    SET_LANG = "action=set:Clanguage="
+    SET_LANG = "set:Clanguage="
 
 
 class DoubleAuthAction(StrEnum):

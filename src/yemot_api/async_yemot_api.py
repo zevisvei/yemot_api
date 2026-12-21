@@ -29,7 +29,7 @@ class AsyncYemot(YemotBase):
         self.token = token
         self._session: httpx.AsyncClient | None = None
         if timeout is None:
-            timeout = httpx.Timeout(10.0, read=300.0)
+            timeout = httpx.Timeout(10.0, read=300.0, write=300.0)  # large upload chunks need >10s to write
         self._timeout = timeout
 
     async def close(self) -> None:
@@ -152,7 +152,8 @@ class AsyncYemot(YemotBase):
             "accessPassword": access_password,
             "recordPassword": record_password
         }
-        response = await self._get(end_point, params)
+        # only fields that were passed — a None field was sent empty and cleared the value
+        response = await self._get(end_point, self._filter_params(other_params=params))
         return response["responseStatus"] == "OK"
 
     async def get_transactions(
@@ -680,6 +681,24 @@ class AsyncYemot(YemotBase):
             "action": action,
             "what": f"{base_path}{source_path}"
         }
+        if action in [input_types.FileAction.COPY, input_types.FileAction.MOVE]:
+            params["target"] = f"{base_path}{target}"
+        response = await self._post(end_point, data=params)
+        return types.FileAction(**response)
+
+    async def file_action_many(
+        self,
+        action: input_types.FileAction,
+        source_paths: list[str],
+        target: str | None = None,
+        *,
+        base_path: str = "ivr2:"
+    ) -> types.FileAction:
+        """FileAction on several items in one request (what0..whatN, https://f2.freeivr.co.il/post/32054)."""
+        end_point = "FileAction"
+        params: dict = {"action": action}
+        for i, path in enumerate(source_paths):
+            params[f"what{i}"] = f"{base_path}{path}"
         if action in [input_types.FileAction.COPY, input_types.FileAction.MOVE]:
             params["target"] = f"{base_path}{target}"
         response = await self._post(end_point, data=params)
@@ -1434,18 +1453,15 @@ class AsyncYemot(YemotBase):
         account_number: int | None = None,
         ext_number: int | None = None
     ) -> int | None:
-        """https://f2.freeivr.co.il/post/91611 ."""
-        raise NotImplementedError
+        """https://f2.freeivr.co.il/post/91611 . Set with ext_number=None removes the extension."""
         end_point = "SipExtensionManagement"
-        other_params = {
-            "SipExtensionManagement": sip_extension_management,
-            "accountNumber": account_number,
-            "extNumber": ext_number
-        }
-        params = self._filter_params(other_params=other_params)
-        print(params)
-        response = await self._post(end_point, params)  # eroor message='bad action', response_status='Exception'
-        return response["extNumber"]
+        params: dict = {"action": sip_extension_management}
+        if account_number is not None:
+            params["accountNumber"] = account_number
+        if sip_extension_management == input_types.SipExtensionManagementAction.SET:
+            params["extNumber"] = ext_number  # null = remove
+        response = await self._post(end_point, params)
+        return response.get("extNumber")
 
     async def set_secondary_did_usage_description(self, secondary_did_id: int, new_usage: str) -> bool:
         """https://f2.freeivr.co.il/post/91702 ."""
