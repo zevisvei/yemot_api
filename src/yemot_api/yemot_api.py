@@ -1705,7 +1705,9 @@ class Yemot(YemotBase):
         }
         params = self._filter_params(other_params=other_params)
         response = self._post(end_point, params)
-        if action in [input_types.MfaSessionAction.IS_PASS, input_types.MfaSessionAction.TRY, input_types.MfaSessionAction.GET_MFA_METHODS]:
+        if action == input_types.MfaSessionAction.GET_MFA_METHODS:
+            return types.MfaSessionGetMfaMethods(**response)
+        if action in [input_types.MfaSessionAction.IS_PASS, input_types.MfaSessionAction.TRY]:
             return types.MfaSessionIsPass(**response)
         if action in [input_types.MfaSessionAction.SEND_MFA, input_types.MfaSessionAction.REVALIDATE_METHOD, input_types.MfaSessionAction.DELETE_METHOD, input_types.MfaSessionAction.DELETE_TRUST_TOKEN]:
             return response["responseStatus"] == "OK"

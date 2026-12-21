@@ -368,10 +368,10 @@ class TokenData(BaseModel):
     double_auth_status: bool = Field(alias="doubleAuthStatus")
     validation_calls: int = Field(alias="validationCalls")
     token: str
-    mfa_status: bool = Field(alias="mfaStatus")
-    mfa_real_valid: bool = Field(alias="mfaRealValid")
-    mfa_request_id: int | None = Field(alias="mfaRequestId")
-    mfa_valid_reason: str = Field(alias="mfaValidReason")
+    mfa_status: bool | None = Field(default=None, alias="mfaStatus")
+    mfa_real_valid: bool | None = Field(default=None, alias="mfaRealValid")
+    mfa_request_id: int | None = Field(default=None, alias="mfaRequestId")
+    mfa_valid_reason: str | None = Field(default=None, alias="mfaValidReason")
 
 
 class ValidationToken(BaseModel):
@@ -400,10 +400,10 @@ class GetAllSessionsEntry(BaseModel):
     create_time: datetime = Field(alias="createTime")
     last_request: datetime = Field(alias="lastRequest")
     double_auth_status: bool = Field(alias="doubleAuthStatus")
-    mfa_status: bool | None = Field(alias="mfaStatus")
-    mfa_real_valid: bool | None = Field(alias="mfaRealValid")
-    mfa_request_id: int | None = Field(alias="mfaRequestId")
-    mfa_valid_reason: str | None = Field(alias="mfaValidReason")
+    mfa_status: bool | None = Field(default=None, alias="mfaStatus")
+    mfa_real_valid: bool | None = Field(default=None, alias="mfaRealValid")
+    mfa_request_id: int | None = Field(default=None, alias="mfaRequestId")
+    mfa_valid_reason: str | None = Field(default=None, alias="mfaValidReason")
 
 
 class GetAllSessions(BaseModel):
@@ -857,20 +857,20 @@ class MfaSessionGetMfaMethods(MfaSessionIsPass):
 class MfaSessionGetMfaMethodsEntry(BaseModel):
     id: int = Field(alias="ID")
     status: str = Field(alias="STATUS")
-    mfa_method_id: int = Field(alias="MFA_METHOD_ID")
+    mfa_method_id: int | None = Field(default=None, alias="MFA_METHOD_ID")  # null for built-in methods (system creator, profile)
     nike: str = Field(alias="NIKE")
-    note: str = Field(alias="NOTE")
+    note: str | None = Field(default=None, alias="NOTE")
     send_type: list[str] = Field(alias="SEND_TYPE")
-    value: str = Field(alias="VALUE")
-    expired_date: datetime = Field(alias="EXPIRED_DATE")
-    last_used: datetime = Field(alias="LAST_USED")
+    value: str | None = Field(default=None, alias="VALUE")
+    expired_date: datetime | None = Field(default=None, alias="EXPIRED_DATE")
+    last_used: datetime | None = Field(default=None, alias="LAST_USED")
 
 
 class MfaSessionValidMfa(BaseModel):
     mfa_valid_status: str
     mfa_valid_trys: int
     mfa_valid_left: int
-    mfa_valid_message: str
+    mfa_valid_message: str | None = None
 
 
 class MfaSessionGetMfaTrustTokens(BaseModel):
