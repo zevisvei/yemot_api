@@ -33,6 +33,8 @@ class ApiModel(BaseModel):
     api_enter_id: str | None = Field(default=None, alias="ApiEnterID")
     api_enter_id_name: str | None = Field(default=None, alias="ApiEnterIDName")
     api_time: str | None = Field(default=None, alias="ApiTime")
+    # Campaign the call came from (same as the campaignId returned when starting it); absent on a direct call; off with api_campaign_id_send=no (f2 topic 22705)
+    api_campaign_id: OptionalStr = Field(default=None, alias="ApiCampaignId")
     hangup: str | None = Field(default=None)
     api_hangup_extension: str | None = Field(default=None, alias="ApiHangupExtension")
     referred_from: str | None = Field(default=None, alias="ReferredFrom")
