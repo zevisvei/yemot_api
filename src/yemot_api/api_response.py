@@ -124,6 +124,20 @@ class CreditCard:
         return self._response(credit_card_type, credit_card_user_name=credit_card_user_name, credit_card_terminal_number=credit_card_terminal_number, credit_card_password=credit_card_password)
 
 
+def _your_id_add(value: str | int | None) -> str:
+    """Digits appended to the caller ID the callee sees (routing value 17, up to 6 digits).
+
+    Empty = the extension's ``routing_your_id_add`` setting applies (f2 topic 22699).
+    """
+    if value is None or value == "":
+        return ""
+    text = str(value)
+    if not re.fullmatch(r"\d{1,6}", text):
+        message = "routing_your_id_add חייב להיות עד 6 ספרות"
+        raise YemotApiResponseError(message)
+    return text
+
+
 def routing_yemot(phone_number: str) -> str:
     result = f"routing_yemot={phone_number}"
     return _remove_extra_commas(result)
@@ -144,7 +158,8 @@ def routing(
     routing_answer_tfr: bool | Literal["yes"] | None = None,
     routing_answer_tfr_hangup_goto: str | None = None,
     routing_email_address: str | None = None,
-    routing_email_name: str | None = None
+    routing_email_name: str | None = None,
+    routing_your_id_add: str | int | None = None
 ) -> str: ...
 
 
@@ -163,7 +178,8 @@ def routing(
     routing_answer_tfr: bool | Literal["yes"] | None = None,
     routing_answer_tfr_hangup_goto: str | None = None,
     routing_email_address: str | None = None,
-    routing_email_name: str | None = None
+    routing_email_name: str | None = None,
+    routing_your_id_add: str | int | None = None
 ) -> str: ...
 
 
@@ -181,9 +197,10 @@ def routing(
     routing_answer_tfr: bool | Literal["yes"] | None = None,
     routing_answer_tfr_hangup_goto: str | None = None,
     routing_email_address: str | None = None,
-    routing_email_name: str | None = None
+    routing_email_name: str | None = None,
+    routing_your_id_add: str | int | None = None
 ) -> str:
-    result = f"routing={'.'.join(routing_to_phone)},{_none_to_str(routing_start)},,{_true_to_str(routing_multiple)},{'.'.join(map(str, routing_multiple_numbers)) if routing_multiple_numbers else ''},{_none_to_str(routing_your_id)},{_false_to_str(routing_record)},,{_none_to_str(routing_end_time)},{_none_to_str(routing_end_goto)},{_none_to_str(music_on_hold)},{_true_to_str(routing_answer_play)},{_true_to_str(routing_answer_tfr)},{_none_to_str(routing_answer_tfr_hangup_goto)},{_none_to_str(routing_email_address)},{_none_to_str(routing_email_name)}"
+    result = f"routing={'.'.join(routing_to_phone)},{_none_to_str(routing_start)},,{_true_to_str(routing_multiple)},{'.'.join(map(str, routing_multiple_numbers)) if routing_multiple_numbers else ''},{_none_to_str(routing_your_id)},{_false_to_str(routing_record)},,{_none_to_str(routing_end_time)},{_none_to_str(routing_end_goto)},{_none_to_str(music_on_hold)},{_true_to_str(routing_answer_play)},{_true_to_str(routing_answer_tfr)},{_none_to_str(routing_answer_tfr_hangup_goto)},{_none_to_str(routing_email_address)},{_none_to_str(routing_email_name)},{_your_id_add(routing_your_id_add)}"
     return _remove_extra_commas(result)
 
 
