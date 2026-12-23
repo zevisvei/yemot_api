@@ -1,3 +1,5 @@
+import re
+from collections.abc import Mapping
 from datetime import date as datetime_date
 from datetime import datetime
 from datetime import time as datetime_time
@@ -145,3 +147,91 @@ def parse_nedarim_credit_card_all(value: str) -> NedarimCreditCardAll:
         return (parts[pos - 1] or None) if pos <= len(parts) else None
 
     return NedarimCreditCardAll(raw=parts, **{name: at(pos) for name, pos in _NEDARIM_POSITIONS.items()})
+
+
+class ConfBridgeKeyModel(BaseModel):
+    """conf_bridge_send_key_to_url: a listener's key press in a conference room (f2 post 49004).
+
+    GET by default, form POST with api_data_method=POST. No retry on the Yemot side.
+    """
+
+    customer_did: str | None = Field(default=None, alias="CustomerDID")
+    real_did: str | None = Field(default=None, alias="RealDID")
+    folder: str | None = Field(default=None, alias="Folder")
+    phone: str | None = Field(default=None, alias="Phone")
+    id_type: OptionalStr = Field(default=None, alias="IdType")
+    enter_id: OptionalStr = Field(default=None, alias="EnterId")
+    val_name: OptionalStr = Field(default=None, alias="ValName")
+    school: OptionalStr = Field(default=None, alias="School")
+    contact_id: OptionalStr = Field(default=None, alias="ContactID")
+    date: str | None = Field(default=None, alias="Date", description="dd/mm/yyyy")
+    time: str | None = Field(default=None, alias="Time", description="HH:MM:SS")
+    module: str | None = Field(default=None, alias="Module")
+    conf_bridge_name: str | None = Field(default=None, alias="ConfBridgeName", description="<system number>-<room extension path>")
+    conf_bridge_key: str | None = Field(default=None, alias="ConfBridgeKey")
+    conf_bridge_time_key: OptionalInt = Field(default=None, alias="ConfBridgeTimeKey", description="Unix milliseconds")
+    yemot_call_id: OptionalStr = Field(default=None, alias="YemotCallID")
+
+
+class SipCallEvent(BaseModel):
+    event: str | None = None  # start / answer / transfer / end
+    time: OptionalInt = None  # Unix milliseconds
+    to: OptionalStr = None  # transfer target (event == "transfer")
+
+
+class SipCallTransfer(BaseModel):
+    to: OptionalStr = None
+    time: OptionalInt = None
+    answered_time: OptionalInt = Field(default=None, alias="answeredTime")
+    dial_status: OptionalStr = Field(default=None, alias="dialStatus")
+    record_path: OptionalStr = Field(default=None, alias="recordPath")
+
+
+class SipCallWebhookModel(BaseModel):
+    """sip_webhook_url (sip_configuring.ini / sip_out_configuring.ini): data of a SIP account call when it ends (f2 post 60610).
+
+    Form POST; times are Unix milliseconds. Build with :meth:`from_form` — ``history[N][event]`` / ``transfer[to]`` arrive as flat keys.
+    """
+
+    id: str | None = None
+    account: str | None = None  # e.g. 0773137770=2
+    call_type: str | None = Field(default=None, alias="callType")  # IN / OUT
+    source: str | None = None
+    destination: str | None = None
+    start_time: OptionalInt = Field(default=None, alias="startTime")
+    answered_time: OptionalInt = Field(default=None, alias="answeredTime")
+    end_time: OptionalInt = Field(default=None, alias="endTime")
+    status: str | None = None
+    dial_status: str | None = Field(default=None, alias="dialStatus")  # ANSWER / NOANSWER / BUSY / CANCEL / CHANUNAVAIL
+    has_record: bool | None = Field(default=None, alias="hasRecord")
+    record_path: OptionalStr = Field(default=None, alias="recordPath")
+    record_path_account: OptionalStr = Field(default=None, alias="recordPathAccount")
+    record_path_remote: OptionalStr = Field(default=None, alias="recordPathRemote")
+    history: list[SipCallEvent] = Field(default_factory=list)
+    transfer: SipCallTransfer | None = None
+    extra: dict[str, str] = Field(default_factory=dict, description="sip_webhook_add_N params and unknown keys")
+
+    @classmethod
+    def from_form(cls, form: Mapping[str, Any]) -> "SipCallWebhookModel":
+        known = {name for field in cls.model_fields.values() for name in (field.alias,) if name} | set(cls.model_fields)
+        base: dict[str, Any] = {}
+        history: dict[int, dict[str, Any]] = {}
+        transfer: dict[str, Any] = {}
+        extra: dict[str, str] = {}
+        for key, value in form.items():
+            if m := re.fullmatch(r"history\[(\d+)\]\[(\w+)\]", key):
+                history.setdefault(int(m.group(1)), {})[m.group(2)] = value
+            elif m := re.fullmatch(r"transfer\[(\w+)\]", key):
+                transfer[m.group(1)] = value
+            elif key in known and key not in {"history", "transfer", "extra"}:
+                base[key] = value
+            else:
+                extra[key] = str(value)
+        if isinstance(base.get("hasRecord"), str):
+            base["hasRecord"] = base["hasRecord"].lower() == "true"
+        return cls.model_validate({
+            **base,
+            "history": [history[i] for i in sorted(history)],
+            "transfer": transfer or None,
+            "extra": extra,
+        })
