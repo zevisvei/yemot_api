@@ -35,6 +35,9 @@ class ApiModel(BaseModel):
     api_time: str | None = Field(default=None, alias="ApiTime")
     # Campaign the call came from (same as the campaignId returned when starting it); absent on a direct call; off with api_campaign_id_send=no (f2 topic 22705)
     api_campaign_id: OptionalStr = Field(default=None, alias="ApiCampaignId")
+    # Sent again after a credit-card charge (credit_card); CreditCard_All per provider, see parse_nedarim_credit_card_all
+    credit_card_code: OptionalStr = Field(default=None, alias="CreditCard_CODE")
+    credit_card_all: OptionalStr = Field(default=None, alias="CreditCard_All")
     hangup: str | None = Field(default=None)
     api_hangup_extension: str | None = Field(default=None, alias="ApiHangupExtension")
     referred_from: str | None = Field(default=None, alias="ReferredFrom")
@@ -93,3 +96,43 @@ class RoutingModel(BaseModel):
     dial_time: OptionalInt = Field(alias="DialTime")
     answer_time: OptionalInt = Field(alias="AnswerTime")
     answer_number: OptionalStr = Field(alias="AnswerNumber")
+
+
+class NedarimCreditCardAll(BaseModel):
+    """``CreditCard_All`` of a nedarim_plus charge: 30 values separated by ``#``, fixed positions, empty = None (f2 post 77904)."""
+
+    status: str | None = None  # 1
+    transaction_id: str | None = None  # 2
+    last_digits: str | None = None  # 4
+    token_id: str | None = None  # 6
+    phone: str | None = None  # 9
+    amount: str | None = None  # 11
+    currency: str | None = None  # 12: 1 = ILS, 2 = USD
+    transaction_time: str | None = None  # 13: dd/mm/yyyy HH:MM:SS
+    confirmation: str | None = None  # 14
+    expiry: str | None = None  # 15: MMYY
+    transaction_type: str | None = None  # 16
+    payments: str | None = None  # 19
+    first_payment: str | None = None  # 20
+    mosad_id: str | None = None  # 21
+    source: str | None = None  # 26
+    mosad_name: str | None = None  # 29
+    future_charges_token: str | None = None  # 30
+    raw: list[str] = Field(default_factory=list)
+
+
+_NEDARIM_POSITIONS = {
+    "status": 1, "transaction_id": 2, "last_digits": 4, "token_id": 6, "phone": 9, "amount": 11,
+    "currency": 12, "transaction_time": 13, "confirmation": 14, "expiry": 15, "transaction_type": 16,
+    "payments": 19, "first_payment": 20, "mosad_id": 21, "source": 26, "mosad_name": 29,
+    "future_charges_token": 30,
+}
+
+
+def parse_nedarim_credit_card_all(value: str) -> NedarimCreditCardAll:
+    parts = value.split("#")
+
+    def at(pos: int) -> str | None:
+        return (parts[pos - 1] or None) if pos <= len(parts) else None
+
+    return NedarimCreditCardAll(raw=parts, **{name: at(pos) for name, pos in _NEDARIM_POSITIONS.items()})

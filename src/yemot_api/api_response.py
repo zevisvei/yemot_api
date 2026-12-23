@@ -320,6 +320,7 @@ class PlayConfirmType(StrEnum):
     Alpha = "Alpha"
     HebrewKeyboard = "HebrewKeyboard"
     EnglishKeyboard = "EnglishKeyboard"
+    GetMail = "GetMail"  # returns the e-mail registered on the caller's phone (confirm / hear / update menu)
     EmailKeyboard = "EmailKeyboard"
     DigitsKeyboard = "DigitsKeyboard"
     File = "File"
