@@ -58,13 +58,16 @@ def go_to_folder_and_play(folder_path: str, file_path: str, play_point: int = 0)
 
 
 class CreditCard:
-    def __init__(self, billing_sum: int | str | None = None, credit_card_max_tashloumim: int | None = None, credit_card_currency: Literal[1, 2] | None = 1, credit_card_name_stt: bool | Literal["NameStt"] | None = None, credit_card_name_stt_record_no_ask: bool | Literal["NoAsk"] | None = None, go_back: bool | Literal["GoBack"] | None = None) -> None:
+    def __init__(self, billing_sum: int | str | None = None, credit_card_max_tashloumim: int | None = None, credit_card_currency: Literal[1, 2, 3] | None = 1, credit_card_name_stt: bool | Literal["NameStt"] | None = None, credit_card_name_stt_record_no_ask: bool | Literal["NoAsk"] | None = None, go_back: bool | Literal["GoBack"] | None = None, response: Literal["all"] | None = None, credit_card_create_token: Literal["CreateToken", "CreateTokenOnly"] | None = None) -> None:
+        """credit_card= (f2 post 77904). ``response="all"`` = value 10 (full provider answer in CreditCard_All, all providers); ``credit_card_create_token`` = value 14; currency 3 = EUR (sola)."""
         self.billing_sum = billing_sum
         self.credit_card_max_tashloumim = credit_card_max_tashloumim
         self.credit_card_currency = credit_card_currency
         self.credit_card_name_stt = "NameStt" if credit_card_name_stt else None
         self.credit_card_name_stt_record_no_ask = "NoAsk" if credit_card_name_stt_record_no_ask else None
         self.go_back = "GoBack" if go_back else None
+        self.response = response
+        self.credit_card_create_token = credit_card_create_token
 
     def _response(
         self,
@@ -80,16 +83,20 @@ class CreditCard:
     ) -> str:
         if credit_card_enter_phone:
             credit_card_enter_phone = "EnterPhone"
+        if response is None:
+            response = self.response
+        if credit_card_create_token is None:
+            credit_card_create_token = self.credit_card_create_token
         result = f"credit_card={credit_card_type},{_none_to_str(self.billing_sum)},{_none_to_str(credit_card_register_number)},{_none_to_str(self.credit_card_max_tashloumim)},{_none_to_str(self.credit_card_currency)},{_none_to_str(credit_card_pelecard_type)},{_none_to_str(credit_card_user_name)},{_none_to_str(credit_card_terminal_number)},{_none_to_str(credit_card_password)},{_none_to_str(response)},{_none_to_str(credit_card_enter_phone)},{_none_to_str(self.credit_card_name_stt)},{_none_to_str(self.credit_card_name_stt_record_no_ask)},{_none_to_str(credit_card_create_token)},{_none_to_str(self.go_back)}"
         return _remove_extra_commas(result)
 
-    def tranzila(self, credit_card_user_name: str, credit_card_password: str, credit_card_register_number: str | None = None) -> str:
+    def tranzila(self, credit_card_user_name: str, credit_card_password: str, credit_card_register_number: str | None = None, credit_card_create_token: Literal["CreateToken", "CreateTokenOnly"] | None = None) -> str:
         credit_card_type = "tranzila"
-        return self._response(credit_card_type, credit_card_register_number, credit_card_user_name=credit_card_user_name, credit_card_password=credit_card_password)
+        return self._response(credit_card_type, credit_card_register_number, credit_card_user_name=credit_card_user_name, credit_card_password=credit_card_password, credit_card_create_token=credit_card_create_token)
 
     def credit_guard(self, credit_card_user_name: str, credit_card_terminal_number: int, credit_card_password: str) -> str:
         credit_card_type = "credit_guard"
-        return self._response(credit_card_type, credit_card_user_name=credit_card_user_name, credit_card_register_number=credit_card_terminal_number, credit_card_password=credit_card_password)
+        return self._response(credit_card_type, credit_card_user_name=credit_card_user_name, credit_card_terminal_number=credit_card_terminal_number, credit_card_password=credit_card_password)
 
     def kesherhk(self, credit_card_register_number: int, credit_card_terminal_number: str, credit_card_password: str) -> str:
         credit_card_type = "kesherhk"
@@ -118,6 +125,11 @@ class CreditCard:
     def yaad_pay(self, credit_card_terminal_number: int, credit_card_password: str) -> str:
         credit_card_type = "yaad_pay"
         return self._response(credit_card_type, credit_card_terminal_number=credit_card_terminal_number, credit_card_password=credit_card_password)
+
+    def sola(self, credit_card_user_name: str) -> str:
+        """credit_card_user_name = the sola Transaction Key (xKey)."""
+        credit_card_type = "sola"
+        return self._response(credit_card_type, credit_card_user_name=credit_card_user_name)
 
     def icount(self, credit_card_user_name: str, credit_card_terminal_number: int, credit_card_password: str) -> str:
         credit_card_type = "icount"
@@ -204,9 +216,15 @@ def routing(
     return _remove_extra_commas(result)
 
 
-def music_on_hold(music_name: str, time: int | None = None) -> str:
-    result = f"music_on_hold={music_name}{f',{time}' if time is not None else ''}"
+def music_on_hold(music_name: str, time: int | None = None, no_return: bool = False) -> str:  # noqa: FBT001, FBT002
+    """``no_return=True`` blocks leaving the music with * (third value)."""
+    result = f"music_on_hold={music_name},{_none_to_str(time)},{'no_return' if no_return else ''}"
     return _remove_extra_commas(result)
+
+
+def noop(comment: str = "") -> str:
+    """``noop=`` — a comment line the system ignores."""
+    return f"noop={comment}"
 
 
 class IdListMessageType(StrEnum):
@@ -221,6 +239,21 @@ class IdListMessageType(StrEnum):
     Noop = "noop"
     Date = "date"
     DateH = "dateH"
+    Zmanim = "z"
+
+
+def message_part(play: IdListMessageType, value: str | int = "") -> str:
+    """One message (``t-שלום``) for a chain built with :func:`id_list_messages` or passed to read_*."""
+    if play == IdListMessageType.Noop:
+        return "noop"
+    if play == IdListMessageType.Text:
+        value = _remove_invalid_chars(str(value))
+    return f"{play}-{value}"
+
+
+def id_list_messages(*parts: str) -> str:
+    """Several messages in a row, separated by ``.`` (each from :func:`message_part`)."""
+    return "id_list_message=" + ".".join(parts)
 
 
 def id_list_message(play: IdListMessageType, value: str) -> str:
@@ -307,6 +340,18 @@ def id_list_message_zmanim(value: str, time_zone: str, time_diff: Literal["+", "
     return _remove_extra_commas(result)
 
 
+def _read_message(message_type: IdListMessageType | None, message_value: str) -> str:
+    return message_value if message_type is None else f"{message_type}-{message_value}"
+
+
+def _allowed_values(values: Iterable[str | int] | None) -> str:
+    """Allowed keys (value 10): single keys in a row (``*#123``), longer values separated by ``.`` (``11.12.13``)."""
+    if not values:
+        return ""
+    items = [str(v) for v in values]
+    return ".".join(items) if any(len(v) > 1 for v in items) else "".join(items)
+
+
 class PlayConfirmType(StrEnum):
     NO = "NO"
     Number = "Number"
@@ -328,7 +373,7 @@ class PlayConfirmType(StrEnum):
 
 
 def read_text(
-    message_type: IdListMessageType,
+    message_type: IdListMessageType | None,
     message_value: str,
     param_name: str,
     send_prev_values: bool = False,
@@ -359,12 +404,12 @@ def read_text(
         if min_digits is None:
             min_digits = in_dict["min"]
 
-    result = f"read={message_type}-{message_value}={param_name},{_true_to_str(send_prev_values)},{_none_to_str(max_digits)},{_none_to_str(min_digits)},{_none_to_str(timeout)},{_none_to_str(play_confirm_type)},{_true_to_str(block_asterisk)},{_true_to_str(block_zero)},{f"{replacment[0]}{replacment[1]}" if replacment else ""},{"".join(map(str, allowed_values)) if allowed_values else ""},{_none_to_str(timout_empty_times)},{'Ok' if allow_empty else ''},{_none_to_str(replace_none)},{'InsertLettersTypeChangeNo' if allow_keyboard_language_change is False else ''},{_false_to_str(conform)}"
+    result = f"read={_read_message(message_type, message_value)}={param_name},{_true_to_str(send_prev_values)},{_none_to_str(max_digits)},{_none_to_str(min_digits)},{_none_to_str(timeout)},{_none_to_str(play_confirm_type)},{_true_to_str(block_asterisk)},{_true_to_str(block_zero)},{f"{replacment[0]}{replacment[1]}" if replacment else ""},{_allowed_values(allowed_values)},{_none_to_str(timout_empty_times)},{'Ok' if allow_empty else ''},{_none_to_str(replace_none)},{'InsertLettersTypeChangeNo' if allow_keyboard_language_change is False else ''},{_false_to_str(conform)}"
     return _remove_extra_commas(result)
 
 
 def read_record(
-    message_type: IdListMessageType,
+    message_type: IdListMessageType | None,
     message_value: str,
     param_name: str,
     send_prev_values: bool = False,
@@ -376,12 +421,13 @@ def read_record(
     max_len: int | None = None,
     min_len: int | None = None
 ) -> str:
-    result = f"read={message_type}-{message_value}={param_name},{_true_to_str(send_prev_values)},record,{_none_to_str(file_dir)},{_none_to_str(file_name)},{_false_to_str(conform)},{_true_to_str(save_hangup)},{_true_to_str(marge_file)},{_none_to_str(max_len)},{_none_to_str(min_len)}"
+    # value 9 = minimum length, value 10 = maximum length (f2 post 77520)
+    result = f"read={_read_message(message_type, message_value)}={param_name},{_true_to_str(send_prev_values)},record,{_none_to_str(file_dir)},{_none_to_str(file_name)},{_false_to_str(conform)},{_true_to_str(save_hangup)},{_true_to_str(marge_file)},{_none_to_str(min_len)},{_none_to_str(max_len)}"
     return _remove_extra_commas(result)
 
 
 def read_voice(
-    message_type: IdListMessageType,
+    message_type: IdListMessageType | None,
     message_value: str,
     param_name: str,
     send_prev_values: bool = False,
@@ -389,8 +435,13 @@ def read_voice(
     allow_keybord: bool = True,
     max_digits: int | None = None,
     record: bool = False,
-    max_len: int | None = None,
-    min_len: int | None = None
+    max_len: int | None = None,  # deprecated: value 8 is the max silence — use max_silence
+    min_len: int | None = None,  # deprecated: value 9 is the max recording time — use max_record_time
+    max_silence: int | None = None,
+    max_record_time: int | None = None
 ) -> str:
-    result = f"read={message_type}-{message_value}={param_name},{_true_to_str(send_prev_values)},voice,{_none_to_str(lang)},{_false_to_str(allow_keybord)},{_none_to_str(max_digits)},{"record" if record else ""},{_none_to_str(max_len)},{_none_to_str(min_len)}"
+    """With ``record=True``: value 8 = seconds of silence that end the recording, value 9 = max recording seconds (f2 post 77520)."""
+    silence = max_silence if max_silence is not None else max_len
+    record_time = max_record_time if max_record_time is not None else min_len
+    result = f"read={_read_message(message_type, message_value)}={param_name},{_true_to_str(send_prev_values)},voice,{_none_to_str(lang)},{_false_to_str(allow_keybord)},{_none_to_str(max_digits)},{"record" if record else ""},{_none_to_str(silence)},{_none_to_str(record_time)}"
     return _remove_extra_commas(result)

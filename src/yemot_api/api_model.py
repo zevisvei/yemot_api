@@ -43,6 +43,15 @@ class ApiModel(BaseModel):
     referred_from: str | None = Field(default=None, alias="ReferredFrom")
 
 
+
+class ApiWebhookErrorModel(ApiModel):
+    """api_send_webhook_error_link: playing a file from the server answer failed (f2 post 77904)."""
+
+    action: str | None = Field(default=None, alias="Action")
+    file_path: str | None = Field(default=None, alias="FilePath")
+    status: str | None = Field(default=None, alias="Status")
+    message: str | None = Field(default=None, alias="Message")
+
 class QueueModel(BaseModel):
     customer_did: str = Field(alias="CustomerDID")
     real_did: str = Field(alias="RealDID")
