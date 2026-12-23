@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from datetime import date as datetime_date
 from datetime import datetime
 from datetime import time as datetime_time
+from enum import StrEnum
 from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
@@ -173,6 +174,15 @@ class ConfBridgeKeyModel(BaseModel):
     yemot_call_id: OptionalStr = Field(default=None, alias="YemotCallID")
 
 
+class SipDialStatus(StrEnum):
+    ANSWER = "ANSWER"
+    NOANSWER = "NOANSWER"
+    BUSY = "BUSY"
+    CANCEL = "CANCEL"
+    CHANUNAVAIL = "CHANUNAVAIL"
+    CONGESTION = "CONGESTION"
+
+
 class SipCallEvent(BaseModel):
     event: str | None = None  # start / answer / transfer / end
     time: OptionalInt = None  # Unix milliseconds
@@ -191,6 +201,18 @@ class SipCallWebhookModel(BaseModel):
     """sip_webhook_url (sip_configuring.ini / sip_out_configuring.ini): data of a SIP account call when it ends (f2 post 60610).
 
     Form POST; times are Unix milliseconds. Build with :meth:`from_form` — ``history[N][event]`` / ``transfer[to]`` arrive as flat keys.
+    ``sip_webhook_add_N`` params arrive in the query string, not in the form.
+
+    Verified live (23/12/2026):
+
+    - Sent ~1s after ``end_time``, once — **no retry** when the server returns an error.
+    - ``id`` equals ``SiPanelCallID`` in SipLogs for outgoing calls; incoming log rows carry no id.
+    - No extension (``X-Yemot-Path``), dialed DID or ``YemotCallID`` in the payload.
+    - A queue call that rings the account: ``record_path`` is ``Trash/QueueRecord/...-Folder-<path>-...``
+      (even with ``queue_record=no``); every ring of the queue is a separate webhook with its own id.
+    - Internal call: two webhooks (OUT + IN) with different ids; the IN ``source`` is the system number only
+      (dialing by extension number sends the caller's extension); the OUT leg is not recorded.
+    - Blind transfer: one webhook with ``transfer``; SipLogs has two rows with the same ``SiPanelCallID``.
     """
 
     id: str | None = None
@@ -204,12 +226,19 @@ class SipCallWebhookModel(BaseModel):
     status: str | None = None
     dial_status: str | None = Field(default=None, alias="dialStatus")  # ANSWER / NOANSWER / BUSY / CANCEL / CHANUNAVAIL
     has_record: bool | None = Field(default=None, alias="hasRecord")
+    # dial_status values: see SipDialStatus (kept as str — Yemot may add values)
     record_path: OptionalStr = Field(default=None, alias="recordPath")
     record_path_account: OptionalStr = Field(default=None, alias="recordPathAccount")
     record_path_remote: OptionalStr = Field(default=None, alias="recordPathRemote")
     history: list[SipCallEvent] = Field(default_factory=list)
     transfer: SipCallTransfer | None = None
     extra: dict[str, str] = Field(default_factory=dict, description="sip_webhook_add_N params and unknown keys")
+
+    @property
+    def queue_folder(self) -> str | None:
+        """Extension path of the queue that rang the account, from ``record_path`` (``Folder-a.b`` → ``a/b``)."""
+        m = re.search(r"QueueRecord/.*?-Folder-(.+?)-DialTo-", self.record_path or "")
+        return m.group(1).replace(".", "/") if m else None
 
     @classmethod
     def from_form(cls, form: Mapping[str, Any]) -> "SipCallWebhookModel":

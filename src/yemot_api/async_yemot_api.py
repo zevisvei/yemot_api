@@ -1396,11 +1396,18 @@ class AsyncYemot(YemotBase):
             return response["folderExists"]
         raise YemotAPIError(response["responseStatus"], **response)
 
-    async def create_sip_account(self, ext_number: int | None = None) -> types.CreateSipAccount:
-        """https://f2.freeivr.co.il/post/91611 ."""
+    async def create_sip_account(
+        self,
+        ext_number: int | None = None,
+        extension_class: str | None = None,
+        extension_note: str | None = None,
+    ) -> types.CreateSipAccount:
+        """https://f2.freeivr.co.il/post/91611 . ``extension_class`` = area code (A-Z a-z 0-9 - _); ext_number is unique per area."""
         end_point = "CreateSipAccount"
         other_params = {
-            "extNumber": ext_number
+            "extNumber": ext_number,
+            "extensionClass": extension_class,
+            "extensionNote": extension_note,
         }
         params = self._filter_params(other_params=other_params)
         response = await self._post(end_point, params)
@@ -1455,17 +1462,73 @@ class AsyncYemot(YemotBase):
         self,
         sip_extension_management: input_types.SipExtensionManagementAction,
         account_number: int | None = None,
-        ext_number: int | None = None
+        ext_number: int | None = None,
+        extension_class: str | None = UNSET,
+        extension_note: str | None = UNSET,
     ) -> int | None:
-        """https://f2.freeivr.co.il/post/91611 . Set with ext_number=None removes the extension."""
+        """https://f2.freeivr.co.il/post/91611 . Set with ext_number=None removes the extension.
+
+        ⚠️ Set without ``extension_class``/``extension_note`` clears them (verified live 23/12/2026) —
+        to change only the number use :meth:`set_sip_extension`, which keeps the area and note.
+        UNSET = not sent; None/"" = sent empty (clears).
+        """
         end_point = "SipExtensionManagement"
         params: dict = {"action": sip_extension_management}
         if account_number is not None:
             params["accountNumber"] = account_number
         if sip_extension_management == input_types.SipExtensionManagementAction.SET:
             params["extNumber"] = ext_number  # null = remove
+            if extension_class is not UNSET:
+                params["extensionClass"] = extension_class or ""
+            if extension_note is not UNSET:
+                params["extensionNote"] = extension_note or ""
         response = await self._post(end_point, params)
         return response.get("extNumber")
+
+    async def get_sip_extension(self, account_number: int | None = None) -> types.SipExtension:
+        """SipExtensionManagement Get — extension number, area and note of an account (f2 post 91611)."""
+        params: dict = {"action": input_types.SipExtensionManagementAction.GET}
+        if account_number is not None:
+            params["accountNumber"] = account_number
+        response = await self._post("SipExtensionManagement", params)
+        return types.SipExtension(**response)
+
+    async def set_sip_extension(
+        self,
+        account_number: int | None = None,
+        ext_number: int | None = UNSET,
+        extension_class: str | None = UNSET,
+        extension_note: str | None = UNSET,
+    ) -> types.SipExtension:
+        """Change only what is passed; the rest keeps its current value (Get first, then one Set).
+
+        None / "" clears a field. Yemot stores the three together, so a Set that omits one clears it.
+        """
+        current = await self.get_sip_extension(account_number)
+        params: dict = {"action": input_types.SipExtensionManagementAction.SET}
+        if account_number is not None:
+            params["accountNumber"] = account_number
+        params["extNumber"] = current.ext_number if ext_number is UNSET else ext_number
+        cls = current.extension_class if extension_class is UNSET else extension_class
+        note = current.extension_note if extension_note is UNSET else extension_note
+        params["extensionClass"] = cls or ""
+        params["extensionNote"] = note or ""
+        response = await self._post("SipExtensionManagement", params)
+        return types.SipExtension(**response)
+
+    async def get_sip_accounts_settings(self) -> types.SipAccountsSettings:
+        """SipAccountsSettings Get — area labels + cross-area dialing lock (f2 post 91611)."""
+        response = await self._post("SipAccountsSettings", {"action": "Get"})
+        return types.SipAccountsSettings(**(response.get("settings") or {}))
+
+    async def set_sip_accounts_settings(self, settings: types.SipAccountsSettings | dict) -> types.SipAccountsSettings:
+        """SipAccountsSettings Set — replaces the whole object. Get first and change it (keeps undocumented keys).
+
+        Returns the settings after Yemot's cleaning (invalid values are dropped silently, not rejected).
+        """
+        body = settings.model_dump(by_alias=True) if isinstance(settings, types.SipAccountsSettings) else settings
+        response = await self._post("SipAccountsSettings", {"action": "Set", "settings": json.dumps(body, ensure_ascii=False)})
+        return types.SipAccountsSettings(**(response.get("settings") or {}))
 
     async def set_secondary_did_usage_description(self, secondary_did_id: int, new_usage: str) -> bool:
         """https://f2.freeivr.co.il/post/91702 ."""

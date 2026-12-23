@@ -720,6 +720,34 @@ class CreateSipAccount(BaseModel):
     password: str = Field(alias="PASS")
 
 
+class SipExtension(BaseModel):
+    """SipExtensionManagement Get/Set: extension number + area + note are stored as one unit (f2 post 91611)."""
+
+    ext_number: int | None = Field(default=None, alias="extNumber")
+    extension_class: str | None = Field(default=None, alias="extensionClass")
+    extension_note: str | None = Field(default=None, alias="extensionNote")
+
+
+class SipCrossZoneDialing(BaseModel):
+    default: bool = True  # True = dialing may leak to other areas; False = locked to the caller's area
+    by_class: dict[str, bool] = Field(default_factory=dict, alias="byClass")
+
+    model_config = {"populate_by_name": True}
+
+
+class SipAccountsSettings(BaseModel):
+    """SipAccountsSettings: area display names + cross-area dialing policy (f2 post 91611).
+
+    Yemot recommends Get → change → Set, so undocumented keys survive (kept in ``model_extra``).
+    """
+
+    version: int | None = None
+    extension_class_labels: dict[str, str] = Field(default_factory=dict, alias="extensionClassLabels")
+    cross_zone_dialing: SipCrossZoneDialing = Field(default_factory=SipCrossZoneDialing, alias="crossZoneDialing")
+
+    model_config = {"populate_by_name": True, "extra": "allow"}
+
+
 class GetSipAccountsInCustomer(BaseModel):
     accounts: list[GetSipAccountsInCustomerEntry]
     account_limit: int = Field(alias="accountLimit")
@@ -735,6 +763,8 @@ class GetSipAccountsInCustomerEntry(BaseModel):
     password: str
     created_date: datetime
     contacts_count: int = Field(alias="contactsCount")
+    extension_class: str | None = Field(default=None, alias="extensionClass", description="area code (f2 post 91611)")
+    extension_note: str | None = Field(default=None, alias="extensionNote")
 
 
 class GetIVR2DirStats(BaseModel):
